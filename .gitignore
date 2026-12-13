@@ -1,5 +1,12 @@
-# CLAUDE.md はClaude Codeが自動認識するため追跡する
-# 以下は不要なファイルの除外ルール
+# ローカル設定と生成物
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+__pycache__/
+*.pyc
+/.cache/linters/
+.ruff_cache/
 
 # OS
 .DS_Store
@@ -11,8 +18,6 @@ Thumbs.db
 *.swp
 *.swo
 
-# agent-sandbox: 個人カスタマイズ
-tools/agent-sandbox/compose.override.yml
-
-# agent-sandbox: supervisor 共有ディレクトリ (IPC / worktree / audit)
-tools/agent-sandbox/shared/
+# 旧環境のローカル設定と作業データ
+/tools/agent-sandbox/compose.override.yml
+/tools/agent-sandbox/shared/

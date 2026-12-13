@@ -1,4 +1,4 @@
-# GitHub ラベル定義 — docs/spec/0006-github-workflow.md（accepted）に準拠。
+# GitHub ラベル定義。運用は docs/guides/workflows.md を参照。
 #
 # label-sync 系 Action（例: micnncim/action-label-syncer, crazy-max/ghaction-github-labeler）で
 # 同期できるリスト形式。手動なら `gh label create <name> --color <hex> --description <desc>`。
@@ -36,15 +36,13 @@
   color: "0e8a16"
   description: "低・余力があれば"
 
-# --- 実行主体 ---
-- name: "agent:local"
+# --- 状態補助 ---
+- name: "codex"
   color: "006b75"
-  description: "ローカル隔離agent(supervisor経由)が着手可。受け入れ条件は機械検証可能に"
+  description: "合意した Issue の実装と PR 作成を Codex に依頼する"
 - name: "human"
   color: "5319e7"
   description: "人間の判断が必要(仕様曖昧/設計/セキュリティ境界など)"
-
-# --- 状態補助 ---
 - name: "blocked"
   color: "000000"
   description: "他Issue/外部要因で着手できない"

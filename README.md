@@ -1,20 +1,7 @@
-# [プロダクト名]
+# プロダクト開発テンプレート
 
-[プロダクトの一行説明]
+人と AI が同じ仕様を参照し、変更をテストで確かめるためのテンプレートです。
 
-## 概要
+新しいプロダクトを始めるときは、[初期化ガイド](docs/guides/template-overview.md) を確認し、**複製先**で `bash scripts/init-template.sh` を実行します。
 
-<!-- TODO: プロダクトの概要を記述 -->
-
-## セットアップ
-
-<!-- TODO: インストール・起動手順を記述 -->
-
-## 開発
-
-<!-- TODO: 開発者向け情報（コマンド、テスト実行方法など）を記述 -->
-
-## ドキュメント
-
-開発フローのドキュメントは `docs/` を参照。
-テンプレートの使い方は [docs/guides/template-overview.md](docs/guides/template-overview.md) を参照。
+[開発ドキュメント](docs/README.md) · [仕様から実装までの例](docs/guides/development-loop-playbook.md)

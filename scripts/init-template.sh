@@ -1,159 +1,63 @@
 #!/usr/bin/env bash
-#
-# init-template.sh — テンプレート複製後のクリーンアップ
-#
-# 本リポジトリをテンプレートとして複製した直後に1回だけ実行する。
-# このテンプレートを構築する過程で蓄積した固有の ADR/spec/research を削除し、
-# 削除に伴って宙に浮く参照を保持ファイルから除去する。
-#
-# 根拠: docs/adr/0009-template-clone-cleanup.md（accepted, 軸2-B）
-#
-# 使い方:
-#   bash scripts/init-template.sh         # 対象を表示して y/N 確認
-#   bash scripts/init-template.sh --yes   # 確認を省略
-#
-# 冪等: 既に削除/編集済みでも失敗しない。最後にスクリプト自身を削除する。
-
+# 新しいプロダクトの複製先で一度だけ実行する。削除対象を明示し、ほかの記録は残す。
 set -euo pipefail
 
-# --- 実行前準備 -------------------------------------------------------------
+case "$#:${1:-}" in
+  0:|1:--yes|1:--dry-run) ;;
+  *) echo "使い方: bash scripts/init-template.sh [--dry-run|--yes]" >&2; exit 2 ;;
+esac
 
-# スクリプト自身の絶対パスを cd 前に確定（末尾の自己削除に使う）
-SCRIPT_PATH="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
-
-# リポジトリルートへ移動（どこから実行しても同じ挙動にする）
-if ! ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"; then
-  echo "エラー: git リポジトリ内で実行してください（変更内容を git diff で確認できるように）。" >&2
+cd "$(dirname "$0")/.."
+if [[ "$(git rev-parse --show-toplevel 2>/dev/null)" != "$PWD" ]]; then
+  echo "複製先の Git リポジトリで実行してください。" >&2
   exit 1
 fi
-cd "$ROOT"
 
-ASSUME_YES=0
-[ "${1:-}" = "--yes" ] && ASSUME_YES=1
-
-# --- 削除対象（固有履歴）----------------------------------------------------
-
-DELETE_FILES=(
-  "docs/adr/0002-template-extension-policy.md"
-  "docs/adr/0007-github-operations-model.md"
-  "docs/adr/0008-github-scaffolding-iteration.md"
-  "docs/spec/0006-github-workflow.md"
-  "docs/research/0001-ai-document-driven-development.md"
-  "docs/research/0002-template-gap-analysis.md"
+template_files=(
+  docs/adr/0010-product-template.md
+  docs/spec/0001-example.md
+  docs/guides/template-overview.md
+  docs/guides/development-loop-playbook.md
+  scripts/ci/test.sh
+  scripts/tests/test_template.py
+  scripts/tests/test_auto_merge.py
+  scripts/init-template.sh
 )
+readme=scripts/templates/README.md.in
+echo "対象リポジトリ $PWD"
+echo "$readme を README.md に移動し、以下を削除します。"
+printf '  %s\n' "${template_files[@]}"
+echo "Ruff・ShellCheck・actionlint を準備し、GitHub Actions の CI と Dev Container を残します。"
 
-# 削除対象を参照している保持ファイル（編集して参照を除去する）
-EDIT_FILES=(
-  "CLAUDE.md"
-  "scripts/hooks/impl-gate.py"
-  "docs/guides/human-in-the-loop.md"
-  ".github/labels.yml"
-  ".github/ISSUE_TEMPLATE/task.md"
-  ".github/pull_request_template.md"
-  ".github/workflows/ci.yml"
-  ".github/CODEOWNERS"
-  "docs/adr/0009-template-clone-cleanup.md"
-)
+if [[ ! -f "$readme" ]]; then
+  echo "README の雛形がありません。初期化済みか確認してください。" >&2
+  exit 1
+fi
+# 初期化後のリンク切れを、ファイルの移動・削除前に検出する。
+bash scripts/validate-docs.sh
+bash scripts/validate-docs.sh --readme "$readme" --removed "$readme" "${template_files[@]}"
+[[ "${1:-}" != --dry-run ]] || exit 0
 
-# --- 確認プロンプト ---------------------------------------------------------
-
-echo "テンプレート複製クリーンアップ（docs/adr/0009 に準拠）"
-echo
-echo "削除する固有 doc:"
-for f in "${DELETE_FILES[@]}"; do
-  [ -f "$f" ] && echo "  - $f" || echo "  - $f (既に無し)"
-done
-echo
-echo "参照を除去する保持ファイル:"
-for f in "${EDIT_FILES[@]}"; do
-  echo "  - $f"
-done
-echo
-echo "保持: tools/agent-sandbox/, sandbox系 ADR/spec/research, 全 guides, _template/0001-example, .github/, hooks ほか"
-echo
-
-if [ "$ASSUME_YES" -ne 1 ]; then
-  read -r -p "実行しますか？ [y/N] " ans
-  case "$ans" in
-    [yY] | [yY][eE][sS]) ;;
+changes=$(git status --porcelain --untracked-files=all -- README.md "$readme" "${template_files[@]}")
+if [[ -n "$changes" ]]; then
+  echo "対象に未コミットの変更があります。初期化を中止します。" >&2
+  echo "$changes" >&2
+  exit 1
+fi
+if [[ "${1:-}" != --yes ]]; then
+  read -r -p "複製先を初期化しますか？ [y/N] " answer
+  case "$answer" in
+    [yY]|[yY][eE][sS]) ;;
     *) echo "中止しました。"; exit 0 ;;
   esac
 fi
 
-# --- 削除 -------------------------------------------------------------------
+# 共通の CI 設定はそのまま引き継ぐ。lint に失敗したらテンプレートを残す。
+python3 -B scripts/ci/lint.py
+mv "$readme" README.md
+rm -f -- "${template_files[@]}"
 
-echo
-echo "==> 固有 doc を削除"
-for f in "${DELETE_FILES[@]}"; do
-  if [ -f "$f" ]; then
-    rm -f "$f"
-    echo "  削除: $f"
-  fi
-done
-
-# --- 参照除去（冪等な literal 置換）----------------------------------------
-# perl: \Q...\E で literal マッチ。マッチしなければ no-op（再実行しても安全）。
-
-echo "==> 削除に伴う参照を除去"
-
-edit() { # edit <file> <perl-expr>
-  local file="$1" expr="$2"
-  [ -f "$file" ] || return 0
-  perl -0777 -i -pe "$expr" "$file"
-  echo "  編集: $file"
-}
-
-edit "CLAUDE.md" \
-  's{\Q- 根拠: [docs/adr/0008](docs/adr/0008-github-scaffolding-iteration.md) / [docs/guides/human-in-the-loop.md](docs/guides/human-in-the-loop.md)\E}{- 根拠: [docs/guides/human-in-the-loop.md](docs/guides/human-in-the-loop.md)}'
-
-edit "scripts/hooks/impl-gate.py" \
-  's{\Q根拠: docs/adr/0008-github-scaffolding-iteration.md（軸3）/ docs/guides/human-in-the-loop.md\E}{根拠: docs/guides/human-in-the-loop.md}'
-
-edit "docs/guides/human-in-the-loop.md" \
-  's{\Q、GitHub運用の根拠は [ADR 0007](../adr/0007-github-operations-model.md) / [spec 0006](../spec/0006-github-workflow.md) を参照。\E}{を参照。};
-   s{\Q[spec 0006](../spec/0006-github-workflow.md) の supervisor 連携契約では\E}{supervisor 連携契約では};
-   s{\Q / [ADR 0007](../adr/0007-github-operations-model.md) の境界）\E}{ の境界）};
-   s{\Q- [ADR 0007](../adr/0007-github-operations-model.md) — GitHub運用モデル（人間ゲートの根拠）\E\n\Q- [spec 0006](../spec/0006-github-workflow.md) — Issue/PR/CI と supervisor連携の契約\E\n}{}'
-
-edit ".github/labels.yml" \
-  's{\Q — docs/spec/0006-github-workflow.md（accepted）に準拠。\E}{。}'
-
-edit ".github/ISSUE_TEMPLATE/task.md" \
-  's{\Qこのテンプレは docs/spec/0006-github-workflow.md（accepted）に準拠。\E\n}{}'
-
-edit ".github/pull_request_template.md" \
-  's{\Qdocs/spec/0006-github-workflow.md（accepted）に準拠。\E\n}{}'
-
-edit ".github/workflows/ci.yml" \
-  's{\Q# docs/spec/0006-github-workflow.md / docs/adr/0008-github-scaffolding-iteration.md（accepted）に準拠。\E}{# 言語非依存CIテンプレート。}'
-
-edit ".github/CODEOWNERS" \
-  's{\Q — docs/spec/0006-github-workflow.md / docs/adr/0008（accepted）に準拠。\E}{。}'
-
-edit "docs/adr/0009-template-clone-cleanup.md" \
-  's{\Q- [ADR 0002: 不足要素補完方針](./0002-template-extension-policy.md)（削除対象）\E}{- ADR 0002: 不足要素補完方針（このクリーンアップで削除済み）};
-   s{\Q- [ADR 0008: GitHub scaffolding iteration](./0008-github-scaffolding-iteration.md)（着手ゲートの根拠・削除対象）\E}{- ADR 0008: GitHub scaffolding iteration（着手ゲートの根拠・このクリーンアップで削除済み）}'
-
-# --- 検証 -------------------------------------------------------------------
-
-echo "==> doc frontmatter を検証"
-bash scripts/validate-docs.sh >/dev/null && echo "  validate-docs: OK"
-
-echo "==> 削除対象への参照が残っていないか確認"
-SLUGS='0002-template-extension-policy|0007-github-operations-model|0008-github-scaffolding-iteration|0006-github-workflow|0001-ai-document-driven-development|0002-template-gap-analysis'
-if leftover="$(git grep -nE "$SLUGS" -- . ':!scripts/init-template.sh' 2>/dev/null)"; then
-  echo "  警告: 削除対象への参照が残っています。手動で確認してください:" >&2
-  echo "$leftover" >&2
-else
-  echo "  残存参照なし"
-fi
-
-# --- 自己削除 ---------------------------------------------------------------
-
-echo "==> クリーンアップ完了。スクリプト自身を削除します。"
-echo
-echo "次の手順:"
-echo "  1. git diff で変更内容を確認"
-echo "  2. docs/steering/*, README.md を新プロジェクト向けに記入"
-echo "  3. 変更をコミット"
-rm -f "$SCRIPT_PATH"
+echo "初期化しました。git diff で確認してください。"
+echo "docs/README.md を参考に、README.md と docs/steering/ を記入してください。"
+echo "CI の verify は bash scripts/check.sh を実行し、テストを登録するまで失敗します。"
+echo "scripts/ci/test.sh の設定方法は docs/guides/feedback-loop-setup.md を参照してください。"
