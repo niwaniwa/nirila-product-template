@@ -1,30 +1,28 @@
 # デザイントークン
 
-UIの一貫性を保つための3階層トークンシステム。
+UI では部品や用途の名前で値を参照します。値を変えるときは基準値から影響する部品を確認できます。
 
-## 階層構造
-
-```text
-Primitive（生の値）→ Semantic（意味）→ Component（UIコンポーネント）
-```
-
-### Primitive トークン
-
-生の値に名前をつけたもの。色コード、px値など。
-→ [primitive.md](primitive.md)
-
-### Semantic トークン
-
-Primitiveに意味を持たせたもの。用途・役割で命名する。
-→ [semantic.md](semantic.md)
-
-### Component トークン
-
-Semanticを特定のUIコンポーネントに紐づけたもの。
-→ [component.md](component.md)
-
-## 運用ルール
-
-- UIの色・サイズ・間隔は必ずトークン経由で指定する
-- 新しい値が必要な場合、まず Primitive に追加し、Semantic で意味付けする
-- 直接的な色コードやマジックナンバーの使用は避ける
+| 基準値 | 用途 | 部品 |
+| --- | --- | --- |
+| `color-blue-500` #3B82F6 | color-primary | button-bg-primary |
+| `color-white` #FFFFFF | color-background | button-text-primary, input-bg |
+| `color-gray-100` #F3F4F6 | color-surface | card-bg |
+| `color-gray-900` #111827 | color-text | input-text |
+| `color-red-500` #EF4444 | color-error | input-border-error |
+| `color-green-500` #22C55E | color-success | |
+| `spacing-1` 4px | spacing-xs | |
+| `spacing-2` 8px | spacing-sm | button-padding-y, input-padding |
+| `spacing-3` 12px | | |
+| `spacing-4` 16px | spacing-md | button-padding-x, card-padding |
+| `spacing-6` 24px | spacing-lg | |
+| `spacing-8` 32px | spacing-xl | |
+| `font-size-xs` 12px | | |
+| `font-size-sm` 14px | font-caption | |
+| `font-size-base` 16px | font-body | |
+| `font-size-lg` 20px | | |
+| `font-size-xl` 24px | font-heading | |
+| `font-size-2xl` 32px | font-title | |
+| `radius-sm` 4px | | |
+| `radius-md` 8px | | button-radius, input-radius |
+| `radius-lg` 12px | | card-radius |
+| `radius-full` 9999px | | |
